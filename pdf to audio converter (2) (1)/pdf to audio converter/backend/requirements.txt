@@ -1,0 +1,27 @@
+# Web framework
+Flask==3.0.3
+flask-cors==4.0.1
+flask-sqlalchemy==3.1.1
+flask-jwt-extended==4.6.0
+ 
+# Database
+SQLAlchemy==2.0.30
+ 
+# PDF extraction (choose one or both)
+pdfplumber==0.11.0    # primary PDF extractor (pure Python, no compilation needed)
+pypdf==4.3.1          # fallback extractor (pure Python)
+ 
+# Translation (deep-translator is recommended – no API key needed)
+deep-translator==1.11.4
+googletrans==4.0.0rc1  # unofficial, may be unstable
+requests==2.32.2       # for Google Cloud Translate API option
+ 
+# Text-to-Speech
+gTTS==2.5.1            # Google TTS (requires internet)
+pyttsx3==2.90          # offline TTS fallback
+ 
+# Utilities
+Werkzeug==3.0.3
+python-dotenv==1.0.1
+gunicorn==21.2.0
+ 

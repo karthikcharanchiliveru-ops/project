@@ -1,0 +1,1631 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PDF to Audio Converter with Translation</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        primary: {
+                            50: '#eff6ff',
+                            100: '#dbeafe',
+                            500: '#3b82f6',
+                            600: '#2563eb',
+                            700: '#1d4ed8',
+                            800: '#1e40af',
+                            900: '#1e3a8a',
+                        },
+                        secondary: {
+                            500: '#8b5cf6',
+                            600: '#7c3aed',
+                        }
+                    },
+                    animation: {
+                        'pulse-slow': 'pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                        'float': 'float 6s ease-in-out infinite',
+                        'slide-up': 'slideUp 0.5s ease-out',
+                        'fade-in': 'fadeIn 0.3s ease-out',
+                        'spin-slow': 'spin 3s linear infinite',
+                    },
+                    keyframes: {
+                        float: {
+                            '0%, 100%': { transform: 'translateY(0)' },
+                            '50%': { transform: 'translateY(-20px)' },
+                        },
+                        slideUp: {
+                            '0%': { transform: 'translateY(20px)', opacity: '0' },
+                            '100%': { transform: 'translateY(0)', opacity: '1' },
+                        },
+                        fadeIn: {
+                            '0%': { opacity: '0' },
+                            '100%': { opacity: '1' },
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+        }
+        .glass {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+        .glass-dark {
+            background: rgba(17, 24, 39, 0.8);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        .nav-item.active {
+            background: linear-gradient(90deg, #3b82f6 0%, #8b5cf6 100%);
+            color: white;
+        }
+        .wave {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            height: 100px;
+            background: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 320"><path fill="%23ffffff" fill-opacity="0.1" d="M0,96L48,112C96,128,192,160,288,160C384,160,480,128,576,112C672,96,768,96,864,112C960,128,1056,160,1152,160C1248,160,1344,128,1392,112L1440,96L1440,320L1392,320C1344,320,1248,320,1152,320C1056,320,960,320,864,320C768,320,672,320,576,320C480,320,384,320,288,320C192,320,96,320,48,320L0,320Z"></path></svg>');
+            background-size: cover;
+        }
+        .loader {
+            border: 3px solid #f3f3f3;
+            border-radius: 50%;
+            border-top: 3px solid #3b82f6;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        .progress-bar {
+            transition: width 0.3s ease;
+        }
+        .file-drop-zone {
+            transition: all 0.3s ease;
+        }
+        .file-drop-zone.dragover {
+            background: rgba(59, 130, 246, 0.1);
+            border-color: #3b82f6;
+            transform: scale(1.02);
+        }
+        .audio-wave {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            height: 40px;
+            gap: 3px;
+        }
+        .audio-wave-bar {
+            width: 4px;
+            background: linear-gradient(to top, #3b82f6, #8b5cf6);
+            border-radius: 2px;
+            animation: wave 1s ease-in-out infinite;
+        }
+        @keyframes wave {
+            0%, 100% { height: 20%; }
+            50% { height: 100%; }
+        }
+        .storage-bar {
+            transition: width 0.5s ease;
+        }
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 8px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: #f1f1f1;
+            border-radius: 4px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: #888;
+            border-radius: 4px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+            background: #555;
+        }
+    </style>
+</head>
+<body class="text-gray-800 overflow-x-hidden">
+
+    <!-- Navigation -->
+    <nav id="mainNav" class="hidden fixed top-0 w-full z-50 glass shadow-lg">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between h-16 items-center">
+                <div class="flex items-center space-x-3">
+                    <div class="w-10 h-10 bg-gradient-to-br from-primary-500 to-secondary-600 rounded-lg flex items-center justify-center text-white font-bold text-xl shadow-lg">
+                        <i class="fas fa-file-audio"></i>
+                    </div>
+                    <span class="font-bold text-xl text-gray-800">PDF Audio<span class="text-primary-600">Pro</span></span>
+                </div>
+                
+                <div class="hidden md:flex space-x-1">
+                    <button onclick="router.navigate('dashboard')" class="nav-item px-4 py-2 rounded-lg text-sm font-medium text-gray-600 hover:bg-gray-100 transition-all" data-page="dashboard">
+                        <i class="fas fa-home mr-2"></i>Dashboard
+                    </button>
+                    <button onclick="router.navigate('converter')" class="nav-item px-4 py-2 rounded-lg text-sm font-medium text-gray-600 hover:bg-gray-100 transition-all" data-page="converter">
+                        <i class="fas fa-exchange-alt mr-2"></i>Converter
+                    </button>
+                    <button onclick="router.navigate('history')" class="nav-item px-4 py-2 rounded-lg text-sm font-medium text-gray-600 hover:bg-gray-100 transition-all" data-page="history">
+                        <i class="fas fa-history mr-2"></i>History
+                    </button>
+                    <button onclick="router.navigate('storage')" class="nav-item px-4 py-2 rounded-lg text-sm font-medium text-gray-600 hover:bg-gray-100 transition-all" data-page="storage">
+                        <i class="fas fa-cloud mr-2"></i>Storage
+                    </button>
+                    <button id="adminNavBtn" onclick="router.navigate('admin')" class="nav-item px-4 py-2 rounded-lg text-sm font-medium text-gray-600 hover:bg-gray-100 transition-all hidden" data-page="admin">
+                        <i class="fas fa-shield-alt mr-2"></i>Admin
+                    </button>
+                </div>
+
+                <div class="flex items-center space-x-4">
+                    <div class="relative group">
+                        <button class="flex items-center space-x-2 text-gray-700 hover:text-primary-600 transition">
+                            <img src="https://ui-avatars.com/api/?name=Student+User&background=3b82f6&color=fff" class="w-8 h-8 rounded-full border-2 border-primary-200">
+                            <span class="hidden sm:block font-medium" id="userNameDisplay">Student User</span>
+                            <i class="fas fa-chevron-down text-xs"></i>
+                        </button>
+                        <div class="absolute right-0 mt-2 w-48 bg-white rounded-lg shadow-xl border border-gray-100 opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all transform origin-top-right">
+                            <a href="#" onclick="router.navigate('dashboard')" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-50">Profile</a>
+                            <a href="#" onclick="router.logout()" class="block px-4 py-2 text-sm text-red-600 hover:bg-red-50">Logout</a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Content Container -->
+    <div id="app" class="min-h-screen flex flex-col">
+        
+        <!-- LOGIN PAGE -->
+        <section id="loginPage" class="flex-1 flex items-center justify-center p-4 relative overflow-hidden">
+            <div class="absolute inset-0 overflow-hidden">
+                <div class="absolute -top-40 -right-40 w-80 h-80 bg-purple-300 rounded-full mix-blend-multiply filter blur-xl opacity-70 animate-float"></div>
+                <div class="absolute -bottom-40 -left-40 w-80 h-80 bg-blue-300 rounded-full mix-blend-multiply filter blur-xl opacity-70 animate-float" style="animation-delay: 2s"></div>
+            </div>
+            
+            <div class="glass rounded-2xl shadow-2xl w-full max-w-md p-8 relative z-10 animate-slide-up">
+                <div class="text-center mb-8">
+                    <div class="w-20 h-20 bg-gradient-to-br from-primary-500 to-secondary-600 rounded-2xl mx-auto flex items-center justify-center text-white text-3xl shadow-lg mb-4 transform rotate-3 hover:rotate-6 transition-transform">
+                        <i class="fas fa-file-audio"></i>
+                    </div>
+                    <h1 class="text-3xl font-bold text-gray-800 mb-2">Welcome Back</h1>
+                    <p class="text-gray-600">Convert PDFs to audio in any language</p>
+                </div>
+
+                <form onsubmit="auth.login(event)" class="space-y-6">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Email Address</label>
+                        <div class="relative">
+                            <i class="fas fa-envelope absolute left-3 top-3 text-gray-400"></i>
+                            <input type="email" required class="w-full pl-10 pr-4 py-3 border border-gray-200 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent outline-none transition-all" placeholder="student@university.edu">
+                        </div>
+                    </div>
+                    
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Password</label>
+                        <div class="relative">
+                            <i class="fas fa-lock absolute left-3 top-3 text-gray-400"></i>
+                            <input type="password" required class="w-full pl-10 pr-4 py-3 border border-gray-200 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent outline-none transition-all" placeholder="••••••••">
+                        </div>
+                    </div>
+
+                    <div class="flex items-center justify-between text-sm">
+                        <label class="flex items-center text-gray-600">
+                            <input type="checkbox" class="mr-2 rounded text-primary-600 focus:ring-primary-500">
+                            Remember me
+                        </label>
+                        <a href="#" class="text-primary-600 hover:text-primary-700 font-medium">Forgot password?</a>
+                    </div>
+
+                    <button type="submit" class="w-full bg-gradient-to-r from-primary-600 to-secondary-600 text-white py-3 rounded-lg font-semibold shadow-lg hover:shadow-xl transform hover:-translate-y-0.5 transition-all">
+                        Sign In
+                    </button>
+                </form>
+
+                <div class="mt-6 text-center">
+                    <p class="text-gray-600">Don't have an account? 
+                        <button onclick="router.navigate('register')" class="text-primary-600 font-semibold hover:underline">Register here</button>
+                    </p>
+                </div>
+
+                <div class="mt-6 pt-6 border-t border-gray-200">
+                    <p class="text-xs text-center text-gray-500 mb-3">Demo Credentials</p>
+                    <div class="grid grid-cols-2 gap-2 text-xs">
+                        <button onclick="auth.fillDemo('student')" class="p-2 bg-gray-50 rounded border border-gray-200 hover:bg-gray-100 transition">
+                            <strong>Student:</strong> <a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="2152555445444f5561554452550f424e4c">[email&#160;protected]</a>
+                        </button>
+                        <button onclick="auth.fillDemo('admin')" class="p-2 bg-gray-50 rounded border border-gray-200 hover:bg-gray-100 transition">
+                            <strong>Admin:</strong> <a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="bbdadfd6d2d5fbcfdec8cf95d8d4d6">[email&#160;protected]</a>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- REGISTRATION PAGE -->
+        <section id="registerPage" class="hidden flex-1 flex items-center justify-center p-4 relative">
+            <div class="glass rounded-2xl shadow-2xl w-full max-w-lg p-8 animate-slide-up">
+                <div class="text-center mb-6">
+                    <h1 class="text-3xl font-bold text-gray-800 mb-2">Create Account</h1>
+                    <p class="text-gray-600">Start converting PDFs to audio today</p>
+                </div>
+
+                <form onsubmit="auth.register(event)" class="space-y-4">
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">First Name</label>
+                            <input type="text" required class="w-full px-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-primary-500 outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Last Name</label>
+                            <input type="text" required class="w-full px-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-primary-500 outline-none">
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Email</label>
+                        <input type="email" required class="w-full px-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-primary-500 outline-none">
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Password</label>
+                        <input type="password" required class="w-full px-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-primary-500 outline-none">
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Confirm Password</label>
+                        <input type="password" required class="w-full px-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-primary-500 outline-none">
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Account Type</label>
+                        <select class="w-full px-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-primary-500 outline-none">
+                            <option>Student</option>
+                            <option>Researcher</option>
+                            <option>Visually Impaired User</option>
+                            <option>Other</option>
+                        </select>
+                    </div>
+
+                    <label class="flex items-start text-sm text-gray-600 mt-4">
+                        <input type="checkbox" required class="mr-2 mt-1 rounded text-primary-600">
+                        <span>I agree to the <a href="#" class="text-primary-600 hover:underline">Terms of Service</a> and <a href="#" class="text-primary-600 hover:underline">Privacy Policy</a></span>
+                    </label>
+
+                    <button type="submit" class="w-full bg-gradient-to-r from-primary-600 to-secondary-600 text-white py-3 rounded-lg font-semibold shadow-lg hover:shadow-xl transform hover:-translate-y-0.5 transition-all">
+                        Create Account
+                    </button>
+                </form>
+
+                <p class="mt-6 text-center text-gray-600">
+                    Already have an account? 
+                    <button onclick="router.navigate('login')" class="text-primary-600 font-semibold hover:underline">Sign in</button>
+                </p>
+            </div>
+        </section>
+
+        <!-- DASHBOARD PAGE -->
+        <section id="dashboardPage" class="hidden flex-1 pt-20 pb-10 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto w-full">
+            <div class="animate-fade-in">
+                <div class="mb-8">
+                    <h1 class="text-3xl font-bold text-white mb-2">Dashboard</h1>
+                    <p class="text-white/80">Welcome back! Here's your activity overview.</p>
+                </div>
+
+                <!-- Stats Grid -->
+                <div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
+                    <div class="glass rounded-xl p-6 shadow-lg transform hover:scale-105 transition-all">
+                        <div class="flex items-center justify-between mb-4">
+                            <div class="w-12 h-12 bg-blue-100 rounded-lg flex items-center justify-center text-blue-600">
+                                <i class="fas fa-file-pdf text-xl"></i>
+                            </div>
+                            <span class="text-sm text-green-600 font-semibold">+12%</span>
+                        </div>
+                        <h3 class="text-2xl font-bold text-gray-800" id="totalConversions">24</h3>
+                        <p class="text-gray-600 text-sm">PDFs Converted</p>
+                    </div>
+
+                    <div class="glass rounded-xl p-6 shadow-lg transform hover:scale-105 transition-all">
+                        <div class="flex items-center justify-between mb-4">
+                            <div class="w-12 h-12 bg-purple-100 rounded-lg flex items-center justify-center text-purple-600">
+                                <i class="fas fa-headphones text-xl"></i>
+                            </div>
+                            <span class="text-sm text-green-600 font-semibold">+5%</span>
+                        </div>
+                        <h3 class="text-2xl font-bold text-gray-800" id="totalAudioHours">18.5h</h3>
+                        <p class="text-gray-600 text-sm">Audio Generated</p>
+                    </div>
+
+                    <div class="glass rounded-xl p-6 shadow-lg transform hover:scale-105 transition-all">
+                        <div class="flex items-center justify-between mb-4">
+                            <div class="w-12 h-12 bg-green-100 rounded-lg flex items-center justify-center text-green-600">
+                                <i class="fas fa-language text-xl"></i>
+                            </div>
+                            <span class="text-sm text-gray-500 font-semibold">40+ total</span>
+                        </div>
+                        <h3 class="text-2xl font-bold text-gray-800" id="languagesUsed">12</h3>
+                        <p class="text-gray-600 text-sm">Languages Used</p>
+                    </div>
+
+                    <div class="glass rounded-xl p-6 shadow-lg transform hover:scale-105 transition-all cursor-pointer" onclick="router.navigate('converter')">
+                        <div class="flex items-center justify-center h-full flex-col text-primary-600 hover:text-primary-700">
+                            <i class="fas fa-plus-circle text-4xl mb-2"></i>
+                            <span class="font-semibold">New Conversion</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Recent Activity & Quick Actions -->
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                    <!-- Recent Conversions -->
+                    <div class="lg:col-span-2 glass rounded-xl shadow-lg p-6">
+                        <div class="flex justify-between items-center mb-6">
+                            <h2 class="text-xl font-bold text-gray-800">Recent Conversions</h2>
+                            <button onclick="router.navigate('history')" class="text-primary-600 hover:text-primary-700 text-sm font-medium">View All</button>
+                        </div>
+                        
+                        <div class="space-y-4" id="recentConversionsList">
+                            <!-- Dynamic content populated by JS -->
+                        </div>
+                    </div>
+
+                    <!-- Storage Overview -->
+                    <div class="glass rounded-xl shadow-lg p-6">
+                        <h2 class="text-xl font-bold text-gray-800 mb-4">Storage Overview</h2>
+                        <div class="mb-4">
+                            <div class="flex justify-between text-sm mb-2">
+                                <span class="text-gray-600">Used Space</span>
+                                <span class="font-semibold text-gray-800" id="storageUsed">2.4 GB / 10 GB</span>
+                            </div>
+                            <div class="w-full bg-gray-200 rounded-full h-3 overflow-hidden">
+                                <div id="storageBar" class="storage-bar bg-gradient-to-r from-primary-500 to-secondary-600 h-full rounded-full" style="width: 24%"></div>
+                            </div>
+                        </div>
+                        
+                        <div class="space-y-3">
+                            <div class="flex justify-between items-center p-3 bg-gray-50 rounded-lg">
+                                <div class="flex items-center space-x-3">
+                                    <i class="fas fa-music text-primary-600"></i>
+                                    <span class="text-sm font-medium">Audio Files</span>
+                                </div>
+                                <span class="text-sm text-gray-600" id="audioStorage">1.8 GB</span>
+                            </div>
+                            <div class="flex justify-between items-center p-3 bg-gray-50 rounded-lg">
+                                <div class="flex items-center space-x-3">
+                                    <i class="fas fa-file text-red-500"></i>
+                                    <span class="text-sm font-medium">PDF Files</span>
+                                </div>
+                                <span class="text-sm text-gray-600" id="pdfStorage">0.6 GB</span>
+                            </div>
+                        </div>
+                        
+                        <button onclick="router.navigate('storage')" class="w-full mt-4 py-2 border border-primary-600 text-primary-600 rounded-lg hover:bg-primary-50 transition text-sm font-medium">
+                            Manage Storage
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- CONVERTER PAGE -->
+        <section id="converterPage" class="hidden flex-1 pt-20 pb-10 px-4 sm:px-6 lg:px-8 max-w-5xl mx-auto w-full">
+            <div class="animate-fade-in">
+                <div class="text-center mb-10">
+                    <h1 class="text-3xl font-bold text-white mb-2">PDF to Audio Converter</h1>
+                    <p class="text-white/80">Upload your document, select language, and convert to speech</p>
+                </div>
+
+                <div class="glass rounded-2xl shadow-2xl p-8">
+                    <!-- Step 1: Upload -->
+                    <div id="uploadStep" class="mb-8">
+                        <div class="flex items-center mb-4">
+                            <div class="w-8 h-8 rounded-full bg-primary-600 text-white flex items-center justify-center font-bold mr-3">1</div>
+                            <h2 class="text-xl font-semibold text-gray-800">Upload Document</h2>
+                        </div>
+                        
+                        <div id="dropZone" class="file-drop-zone border-3 border-dashed border-gray-300 rounded-xl p-10 text-center bg-gray-50 hover:bg-blue-50 cursor-pointer transition-all" ondrop="converter.handleDrop(event)" ondragover="converter.handleDragOver(event)" ondragleave="converter.handleDragLeave(event)" onclick="document.getElementById('fileInput').click()">
+                            <input type="file" id="fileInput" class="hidden" accept=".pdf,.docx,.txt" onchange="converter.handleFileSelect(event)">
+                            <div id="uploadPrompt">
+                                <i class="fas fa-cloud-upload-alt text-5xl text-gray-400 mb-4"></i>
+                                <h3 class="text-lg font-semibold text-gray-700 mb-2">Drop your PDF here</h3>
+                                <p class="text-gray-500 mb-4">or click to browse files</p>
+                                <p class="text-xs text-gray-400">Supported: PDF, DOCX, TXT (Max 50MB)</p>
+                            </div>
+                            <div id="fileSelected" class="hidden">
+                                <i class="fas fa-file-pdf text-5xl text-red-500 mb-4"></i>
+                                <h3 class="text-lg font-semibold text-gray-800 mb-1" id="selectedFileName">document.pdf</h3>
+                                <p class="text-gray-500 text-sm mb-3" id="selectedFileSize">2.4 MB</p>
+                                <button onclick="event.stopPropagation(); converter.removeFile()" class="text-red-600 hover:text-red-700 text-sm font-medium">
+                                    <i class="fas fa-trash mr-1"></i>Remove
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Step 2: Language Selection -->
+                    <div id="languageStep" class="mb-8 opacity-50 pointer-events-none transition-all">
+                        <div class="flex items-center mb-4">
+                            <div class="w-8 h-8 rounded-full bg-primary-600 text-white flex items-center justify-center font-bold mr-3">2</div>
+                            <h2 class="text-xl font-semibold text-gray-800">Select Target Language (40+ Supported)</h2>
+                        </div>
+                        
+                        <div class="mb-4">
+                            <div class="relative">
+                                <i class="fas fa-search absolute left-3 top-3 text-gray-400"></i>
+                                <input type="text" id="languageSearch" placeholder="Search languages..." class="w-full pl-10 pr-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-primary-500 outline-none" onkeyup="converter.filterLanguages()">
+                            </div>
+                        </div>
+                        
+                        <div class="grid grid-cols-2 md:grid-cols-4 gap-3 max-h-64 overflow-y-auto custom-scrollbar p-2" id="languageGrid">
+                            <!-- Languages populated by JS -->
+                        </div>
+                        
+                        <div class="mt-4 flex items-center justify-between">
+                            <span class="text-sm text-gray-600" id="selectedLanguageDisplay">No language selected</span>
+                            <button onclick="converter.showAllLanguages()" class="text-primary-600 text-sm font-medium hover:underline">
+                                Show All Languages
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Step 3: Voice Settings -->
+                    <div id="voiceStep" class="mb-8 opacity-50 pointer-events-none transition-all">
+                        <div class="flex items-center mb-4">
+                            <div class="w-8 h-8 rounded-full bg-primary-600 text-white flex items-center justify-center font-bold mr-3">3</div>
+                            <h2 class="text-xl font-semibold text-gray-800">Voice Settings</h2>
+                        </div>
+                        
+                        <div class="bg-gray-50 rounded-lg p-6 space-y-4">
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-2">Voice Type</label>
+                                <div class="flex space-x-4">
+                                    <label class="flex items-center cursor-pointer">
+                                        <input type="radio" name="voice" value="male" class="mr-2 text-primary-600" checked>
+                                        <span>Male</span>
+                                    </label>
+                                    <label class="flex items-center cursor-pointer">
+                                        <input type="radio" name="voice" value="female" class="mr-2 text-primary-600">
+                                        <span>Female</span>
+                                    </label>
+                                    <label class="flex items-center cursor-pointer">
+                                        <input type="radio" name="voice" value="neutral" class="mr-2 text-primary-600">
+                                        <span>Neutral</span>
+                                    </label>
+                                </div>
+                            </div>
+                            
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-2">Speed: <span id="speedValue">1.0x</span></label>
+                                <input type="range" min="0.5" max="2.0" step="0.1" value="1.0" class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer" oninput="document.getElementById('speedValue').textContent = this.value + 'x'">
+                            </div>
+                            
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-2">Audio Quality</label>
+                                <select id="audioQuality" class="w-full px-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-primary-500 outline-none">
+                                    <option value="standard">Standard (128 kbps)</option>
+                                    <option value="high">High (192 kbps)</option>
+                                    <option value="premium">Premium (320 kbps)</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Convert Button -->
+                    <button id="convertBtn" onclick="converter.startConversion()" disabled class="w-full py-4 bg-gray-300 text-gray-500 rounded-lg font-bold text-lg cursor-not-allowed transition-all">
+                        Convert to Audio
+                    </button>
+
+                    <!-- Progress Section -->
+                    <div id="progressSection" class="hidden mt-8">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="font-semibold text-gray-700" id="progressText">Extracting text...</span>
+                            <span class="font-bold text-primary-600" id="progressPercent">0%</span>
+                        </div>
+                        <div class="w-full bg-gray-200 rounded-full h-3 overflow-hidden">
+                            <div id="progressBar" class="progress-bar bg-gradient-to-r from-primary-500 to-secondary-600 h-full rounded-full" style="width: 0%"></div>
+                        </div>
+                        <div class="flex justify-center mt-4">
+                            <div class="loader"></div>
+                        </div>
+                        <div class="text-center mt-2 text-sm text-gray-600" id="progressDetail">Initializing...</div>
+                    </div>
+
+                    <!-- Result Section -->
+                    <div id="resultSection" class="hidden mt-8">
+                        <div class="p-6 bg-green-50 border border-green-200 rounded-lg mb-4">
+                            <div class="flex items-center justify-between">
+                                <div class="flex items-center space-x-4">
+                                    <div class="w-12 h-12 bg-green-100 rounded-full flex items-center justify-center text-green-600">
+                                        <i class="fas fa-check text-xl"></i>
+                                    </div>
+                                    <div>
+                                        <h3 class="font-bold text-gray-800">Conversion Complete!</h3>
+                                        <p class="text-sm text-gray-600">Your audio file is ready • <span id="resultDuration">12:34</span> • <span id="resultQuality">192 kbps</span></p>
+                                    </div>
+                                </div>
+                                <div class="flex space-x-3">
+                                    <button onclick="converter.playAudio()" class="px-4 py-2 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 text-gray-700">
+                                        <i class="fas fa-play mr-2"></i>Listen
+                                    </button>
+                                    <button onclick="converter.downloadAudio()" class="px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 shadow-lg">
+                                        <i class="fas fa-download mr-2"></i>Download MP3
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- Audio Player -->
+                        <div id="audioPlayerSection" class="hidden p-4 bg-gray-50 rounded-lg">
+                            <div class="flex items-center justify-between mb-3">
+                                <div class="audio-wave" id="audioWave">
+                                    <!-- Wave bars generated by JS -->
+                                </div>
+                                <span class="text-sm font-medium text-gray-700" id="audioTime">0:00 / 12:34</span>
+                            </div>
+                            <div class="flex items-center justify-center space-x-4">
+                                <button onclick="converter.skipBackward()" class="w-10 h-10 rounded-full bg-gray-200 hover:bg-gray-300 flex items-center justify-center text-gray-700">
+                                    <i class="fas fa-backward"></i>
+                                </button>
+                                <button onclick="converter.togglePlay()" id="playPauseBtn" class="w-14 h-14 rounded-full bg-primary-600 hover:bg-primary-700 flex items-center justify-center text-white text-xl">
+                                    <i class="fas fa-pause"></i>
+                                </button>
+                                <button onclick="converter.skipForward()" class="w-10 h-10 rounded-full bg-gray-200 hover:bg-gray-300 flex items-center justify-center text-gray-700">
+                                    <i class="fas fa-forward"></i>
+                                </button>
+                            </div>
+                            <div class="mt-3">
+                                <input type="range" min="0" max="100" value="0" class="w-full h-1 bg-gray-300 rounded-lg appearance-none cursor-pointer" id="audioProgress" oninput="converter.seekAudio(this.value)">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- HISTORY PAGE -->
+        <section id="historyPage" class="hidden flex-1 pt-20 pb-10 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto w-full">
+            <div class="animate-fade-in">
+                <div class="flex justify-between items-center mb-8">
+                    <div>
+                        <h1 class="text-3xl font-bold text-white mb-2">Conversion History</h1>
+                        <p class="text-white/80">View and manage your previous conversions</p>
+                    </div>
+                    <div class="flex space-x-3">
+                        <select id="historyFilter" onchange="historyPage.filterHistory()" class="glass px-4 py-2 rounded-lg text-gray-700 outline-none">
+                            <option value="all">All Files</option>
+                            <option value="audio">Audio Only</option>
+                            <option value="pdf">PDF Only</option>
+                        </select>
+                        <button onclick="historyPage.exportHistory()" class="glass px-4 py-2 rounded-lg text-gray-700 hover:bg-white/90 transition">
+                            <i class="fas fa-download mr-2"></i>Export
+                        </button>
+                    </div>
+                </div>
+
+                <div class="glass rounded-xl shadow-lg overflow-hidden">
+                    <div class="overflow-x-auto">
+                        <table class="w-full">
+                            <thead class="bg-gray-50 border-b border-gray-200">
+                                <tr>
+                                    <th class="px-6 py-4 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">File Name</th>
+                                    <th class="px-6 py-4 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Date</th>
+                                    <th class="px-6 py-4 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Language</th>
+                                    <th class="px-6 py-4 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Duration</th>
+                                    <th class="px-6 py-4 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Size</th>
+                                    <th class="px-6 py-4 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Status</th>
+                                    <th class="px-6 py-4 text-right text-xs font-semibold text-gray-500 uppercase tracking-wider">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-gray-200" id="historyTableBody">
+                                <!-- Populated by JS -->
+                            </tbody>
+                        </table>
+                    </div>
+                    
+                    <!-- Pagination -->
+                    <div class="px-6 py-4 border-t border-gray-200 flex items-center justify-between">
+                        <span class="text-sm text-gray-600" id="historyPagination">Showing 1-10 of 24 conversions</span>
+                        <div class="flex space-x-2">
+                            <button onclick="historyPage.prevPage()" class="px-3 py-1 border border-gray-300 rounded hover:bg-gray-50 text-sm disabled:opacity-50" id="prevPageBtn" disabled>Previous</button>
+                            <button onclick="historyPage.nextPage()" class="px-3 py-1 border border-gray-300 rounded hover:bg-gray-50 text-sm" id="nextPageBtn">Next</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- STORAGE PAGE -->
+        <section id="storagePage" class="hidden flex-1 pt-20 pb-10 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto w-full">
+            <div class="animate-fade-in">
+                <div class="mb-8">
+                    <h1 class="text-3xl font-bold text-white mb-2">Storage Management</h1>
+                    <p class="text-white/80">Manage your files and storage usage</p>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                    <!-- Storage Overview -->
+                    <div class="lg:col-span-2">
+                        <div class="glass rounded-xl shadow-lg p-6 mb-6">
+                            <h2 class="text-xl font-bold text-gray-800 mb-4">Storage Usage</h2>
+                            <div class="flex items-center justify-between mb-4">
+                                <div>
+                                    <span class="text-3xl font-bold text-gray-800" id="storageUsedDetail">2.4 GB</span>
+                                    <span class="text-gray-600"> of 10 GB used</span>
+                                </div>
+                                <span class="text-sm font-semibold text-green-600">76% available</span>
+                            </div>
+                            <div class="w-full bg-gray-200 rounded-full h-4 overflow-hidden mb-4">
+                                <div class="storage-bar bg-gradient-to-r from-primary-500 to-secondary-600 h-full rounded-full" style="width: 24%"></div>
+                            </div>
+                            <div class="grid grid-cols-3 gap-4 text-center">
+                                <div class="p-3 bg-blue-50 rounded-lg">
+                                    <i class="fas fa-music text-blue-600 text-2xl mb-2"></i>
+                                    <p class="text-sm font-medium text-gray-700">Audio Files</p>
+                                    <p class="text-lg font-bold text-gray-800" id="audioFilesCount">18</p>
+                                </div>
+                                <div class="p-3 bg-red-50 rounded-lg">
+                                    <i class="fas fa-file-pdf text-red-600 text-2xl mb-2"></i>
+                                    <p class="text-sm font-medium text-gray-700">PDF Files</p>
+                                    <p class="text-lg font-bold text-gray-800" id="pdfFilesCount">24</p>
+                                </div>
+                                <div class="p-3 bg-green-50 rounded-lg">
+                                    <i class="fas fa-archive text-green-600 text-2xl mb-2"></i>
+                                    <p class="text-sm font-medium text-gray-700">Archived</p>
+                                    <p class="text-lg font-bold text-gray-800">3</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- File List -->
+                        <div class="glass rounded-xl shadow-lg p-6">
+                            <div class="flex justify-between items-center mb-4">
+                                <h2 class="text-xl font-bold text-gray-800">All Files</h2>
+                                <div class="flex space-x-2">
+                                    <button onclick="storagePage.selectAll()" class="px-3 py-1 text-sm border border-gray-300 rounded hover:bg-gray-50">Select All</button>
+                                    <button onclick="storagePage.deleteSelected()" class="px-3 py-1 text-sm bg-red-100 text-red-600 rounded hover:bg-red-200">
+                                        <i class="fas fa-trash mr-1"></i>Delete Selected
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="space-y-2 max-h-96 overflow-y-auto custom-scrollbar" id="storageFileList">
+                                <!-- Populated by JS -->
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Storage Actions -->
+                    <div>
+                        <div class="glass rounded-xl shadow-lg p-6 mb-6">
+                            <h2 class="text-lg font-bold text-gray-800 mb-4">Upgrade Storage</h2>
+                            <div class="space-y-3">
+                                <div class="p-4 border-2 border-primary-500 bg-primary-50 rounded-lg cursor-pointer">
+                                    <div class="flex justify-between items-center mb-2">
+                                        <span class="font-bold text-primary-700">Current Plan</span>
+                                        <span class="px-2 py-1 bg-primary-100 text-primary-700 rounded text-xs">Active</span>
+                                    </div>
+                                    <p class="text-2xl font-bold text-gray-800">Free</p>
+                                    <p class="text-sm text-gray-600">10 GB storage</p>
+                                </div>
+                                <div class="p-4 border-2 border-gray-200 rounded-lg hover:border-primary-300 cursor-pointer transition">
+                                    <p class="font-bold text-gray-800">Pro</p>
+                                    <p class="text-2xl font-bold text-primary-600">$9.99/mo</p>
+                                    <p class="text-sm text-gray-600">100 GB storage + Priority support</p>
+                                </div>
+                                <div class="p-4 border-2 border-gray-200 rounded-lg hover:border-primary-300 cursor-pointer transition">
+                                    <p class="font-bold text-gray-800">Enterprise</p>
+                                    <p class="text-2xl font-bold text-primary-600">$29.99/mo</p>
+                                    <p class="text-sm text-gray-600">Unlimited storage + API access</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="glass rounded-xl shadow-lg p-6">
+                            <h2 class="text-lg font-bold text-gray-800 mb-4">Quick Stats</h2>
+                            <div class="space-y-3">
+                                <div class="flex justify-between items-center">
+                                    <span class="text-sm text-gray-600">Total Conversions</span>
+                                    <span class="font-semibold" id="totalConversionsStorage">24</span>
+                                </div>
+                                <div class="flex justify-between items-center">
+                                    <span class="text-sm text-gray-600">Total Duration</span>
+                                    <span class="font-semibold">18h 32m</span>
+                                </div>
+                                <div class="flex justify-between items-center">
+                                    <span class="text-sm text-gray-600">Avg. File Size</span>
+                                    <span class="font-semibold">102 MB</span>
+                                </div>
+                                <div class="flex justify-between items-center">
+                                    <span class="text-sm text-gray-600">Most Used Language</span>
+                                    <span class="font-semibold">English</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ADMIN PAGE -->
+        <section id="adminPage" class="hidden flex-1 pt-20 pb-10 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto w-full">
+            <div class="animate-fade-in">
+                <div class="mb-8">
+                    <h1 class="text-3xl font-bold text-white mb-2">Admin Dashboard</h1>
+                    <p class="text-white/80">System monitoring and user management</p>
+                </div>
+
+                <!-- Admin Stats -->
+                <div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
+                    <div class="glass rounded-xl p-6 shadow-lg">
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <p class="text-gray-600 text-sm">Total Users</p>
+                                <h3 class="text-3xl font-bold text-gray-800">1,284</h3>
+                            </div>
+                            <div class="w-12 h-12 bg-blue-100 rounded-lg flex items-center justify-center text-blue-600">
+                                <i class="fas fa-users text-xl"></i>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="glass rounded-xl p-6 shadow-lg">
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <p class="text-gray-600 text-sm">Files Processed</p>
+                                <h3 class="text-3xl font-bold text-gray-800">8,492</h3>
+                            </div>
+                            <div class="w-12 h-12 bg-green-100 rounded-lg flex items-center justify-center text-green-600">
+                                <i class="fas fa-file-audio text-xl"></i>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="glass rounded-xl p-6 shadow-lg">
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <p class="text-gray-600 text-sm">Storage Used</p>
+                                <h3 class="text-3xl font-bold text-gray-800">456 GB</h3>
+                            </div>
+                            <div class="w-12 h-12 bg-purple-100 rounded-lg flex items-center justify-center text-purple-600">
+                                <i class="fas fa-database text-xl"></i>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="glass rounded-xl p-6 shadow-lg">
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <p class="text-gray-600 text-sm">Active Now</p>
+                                <h3 class="text-3xl font-bold text-gray-800">42</h3>
+                            </div>
+                            <div class="w-12 h-12 bg-yellow-100 rounded-lg flex items-center justify-center text-yellow-600">
+                                <i class="fas fa-bolt text-xl"></i>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- System Health -->
+                <div class="glass rounded-xl shadow-lg p-6 mb-8">
+                    <h2 class="text-lg font-bold text-gray-800 mb-4">System Health</h2>
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <div class="p-4 bg-green-50 rounded-lg border border-green-200">
+                            <div class="flex items-center justify-between mb-2">
+                                <span class="font-semibold text-green-800">API Status</span>
+                                <span class="px-2 py-1 bg-green-100 text-green-800 rounded text-xs">Operational</span>
+                            </div>
+                            <p class="text-sm text-green-700">99.9% uptime</p>
+                        </div>
+                        <div class="p-4 bg-blue-50 rounded-lg border border-blue-200">
+                            <div class="flex items-center justify-between mb-2">
+                                <span class="font-semibold text-blue-800">Queue Status</span>
+                                <span class="px-2 py-1 bg-blue-100 text-blue-800 rounded text-xs">Normal</span>
+                            </div>
+                            <p class="text-sm text-blue-700">12 jobs in queue</p>
+                        </div>
+                        <div class="p-4 bg-yellow-50 rounded-lg border border-yellow-200">
+                            <div class="flex items-center justify-between mb-2">
+                                <span class="font-semibold text-yellow-800">Processing Load</span>
+                                <span class="px-2 py-1 bg-yellow-100 text-yellow-800 rounded text-xs">Moderate</span>
+                            </div>
+                            <p class="text-sm text-yellow-700">67% CPU usage</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- User Management -->
+                <div class="glass rounded-xl shadow-lg overflow-hidden mb-8">
+                    <div class="px-6 py-4 border-b border-gray-200 flex justify-between items-center">
+                        <h2 class="text-lg font-bold text-gray-800">User Management</h2>
+                        <div class="flex space-x-2">
+                            <input type="text" placeholder="Search users..." class="px-3 py-1 border border-gray-300 rounded-lg text-sm outline-none" onkeyup="admin.searchUsers(this.value)">
+                            <button class="px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 text-sm">
+                                <i class="fas fa-plus mr-2"></i>Add User
+                            </button>
+                        </div>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full">
+                            <thead class="bg-gray-50">
+                                <tr>
+                                    <th class="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase">User</th>
+                                    <th class="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Role</th>
+                                    <th class="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Conversions</th>
+                                    <th class="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Storage Used</th>
+                                    <th class="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Status</th>
+                                    <th class="px-6 py-3 text-right text-xs font-semibold text-gray-500 uppercase">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-gray-200" id="adminUserTable">
+                                <!-- Populated by JS -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- System Logs -->
+                <div class="glass rounded-xl shadow-lg p-6">
+                    <h2 class="text-lg font-bold text-gray-800 mb-4">System Activity Logs</h2>
+                    <div class="space-y-3 max-h-64 overflow-y-auto custom-scrollbar" id="systemLogs">
+                        <!-- Populated by JS -->
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="fixed bottom-5 right-5 transform translate-y-20 opacity-0 transition-all duration-300 z-50">
+        <div class="bg-gray-800 text-white px-6 py-3 rounded-lg shadow-lg flex items-center space-x-3">
+            <i id="toastIcon" class="fas fa-check-circle text-green-400"></i>
+            <span id="toastMessage">Operation successful</span>
+        </div>
+    </div>
+
+    <script>
+        // ─── API CONFIG ────────────────────────────────────────────────────
+        const API_BASE = "http://127.0.0.1:8000/api";
+ 
+        async function apiCall(endpoint, method = "GET", body = null) {
+            const headers = { "Content-Type": "application/json" };
+            const token = localStorage.getItem("token");
+            if (token) headers["Authorization"] = `Bearer ${token}`;
+            const options = { method, headers };
+            if (body) options.body = JSON.stringify(body);
+            const res = await fetch(`${API_BASE}${endpoint}`, options);
+            return await res.json();
+        }
+ 
+        // ─── LANGUAGE DATA ─────────────────────────────────────────────────
+        const languages = [
+            { code: 'en', name: 'English', flag: '🇺🇸', voice: 'en-US' },
+            { code: 'es', name: 'Spanish', flag: '🇪🇸', voice: 'es-ES' },
+            { code: 'fr', name: 'French', flag: '🇫🇷', voice: 'fr-FR' },
+            { code: 'de', name: 'German', flag: '🇩🇪', voice: 'de-DE' },
+            { code: 'it', name: 'Italian', flag: '🇮🇹', voice: 'it-IT' },
+            { code: 'pt', name: 'Portuguese', flag: '🇵🇹', voice: 'pt-PT' },
+            { code: 'ru', name: 'Russian', flag: '🇷🇺', voice: 'ru-RU' },
+            { code: 'zh', name: 'Chinese (Simplified)', flag: '🇨🇳', voice: 'zh-CN' },
+            { code: 'ja', name: 'Japanese', flag: '🇯🇵', voice: 'ja-JP' },
+            { code: 'ko', name: 'Korean', flag: '🇰🇷', voice: 'ko-KR' },
+            { code: 'ar', name: 'Arabic', flag: '🇸🇦', voice: 'ar-SA' },
+            { code: 'hi', name: 'Hindi', flag: '🇮🇳', voice: 'hi-IN' },
+            { code: 'tr', name: 'Turkish', flag: '🇹🇷', voice: 'tr-TR' },
+            { code: 'pl', name: 'Polish', flag: '🇵🇱', voice: 'pl-PL' },
+            { code: 'nl', name: 'Dutch', flag: '🇳🇱', voice: 'nl-NL' },
+            { code: 'sv', name: 'Swedish', flag: '🇸🇪', voice: 'sv-SE' },
+            { code: 'da', name: 'Danish', flag: '🇩🇰', voice: 'da-DK' },
+            { code: 'fi', name: 'Finnish', flag: '🇫🇮', voice: 'fi-FI' },
+            { code: 'no', name: 'Norwegian', flag: '🇳🇴', voice: 'no-NO' },
+            { code: 'cs', name: 'Czech', flag: '🇨🇿', voice: 'cs-CZ' },
+            { code: 'el', name: 'Greek', flag: '🇬🇷', voice: 'el-GR' },
+            { code: 'he', name: 'Hebrew', flag: '🇮🇱', voice: 'he-IL' },
+            { code: 'th', name: 'Thai', flag: '🇹🇭', voice: 'th-TH' },
+            { code: 'vi', name: 'Vietnamese', flag: '🇻🇳', voice: 'vi-VN' },
+            { code: 'id', name: 'Indonesian', flag: '🇮🇩', voice: 'id-ID' },
+            { code: 'ms', name: 'Malay', flag: '🇲🇾', voice: 'ms-MY' },
+            { code: 'uk', name: 'Ukrainian', flag: '🇺🇦', voice: 'uk-UA' },
+            { code: 'ro', name: 'Romanian', flag: '🇷🇴', voice: 'ro-RO' },
+            { code: 'hu', name: 'Hungarian', flag: '🇭🇺', voice: 'hu-HU' },
+            { code: 'bg', name: 'Bulgarian', flag: '🇧🇬', voice: 'bg-BG' },
+            { code: 'hr', name: 'Croatian', flag: '🇭🇷', voice: 'hr-HR' },
+            { code: 'sr', name: 'Serbian', flag: '🇷🇸', voice: 'sr-RS' },
+            { code: 'sk', name: 'Slovak', flag: '🇸🇰', voice: 'sk-SK' },
+            { code: 'sl', name: 'Slovenian', flag: '🇸🇮', voice: 'sl-SI' },
+            { code: 'lt', name: 'Lithuanian', flag: '🇱🇹', voice: 'lt-LT' },
+            { code: 'lv', name: 'Latvian', flag: '🇱🇻', voice: 'lv-LV' },
+            { code: 'et', name: 'Estonian', flag: '🇪🇪', voice: 'et-EE' },
+            { code: 'fa', name: 'Persian', flag: '🇮🇷', voice: 'fa-IR' },
+            { code: 'ta', name: 'Tamil', flag: '🇮🇳', voice: 'ta-IN' },
+            { code: 'te', name: 'Telugu', flag: '🇮🇳', voice: 'te-IN' },
+            { code: 'mr', name: 'Marathi', flag: '🇮🇳', voice: 'mr-IN' },
+            { code: 'bn', name: 'Bengali', flag: '🇧🇩', voice: 'bn-BD' },
+            { code: 'ur', name: 'Urdu', flag: '🇵🇰', voice: 'ur-PK' },
+            { code: 'sw', name: 'Swahili', flag: '🇰🇪', voice: 'sw-KE' },
+        ];
+ 
+        // ─── APP STATE ─────────────────────────────────────────────────────
+        const state = {
+            currentUser: null,
+            isAdmin: false,
+            conversions: [],
+            currentFile: null,
+            selectedLanguage: null,
+            isPlaying: false,
+            audioProgress: 0,
+            currentPage: 1,
+            itemsPerPage: 10,
+            selectedFiles: new Set(),
+            currentConversionId: null,
+            currentAudioUrl: null,
+            audioElement: null,
+        };
+ 
+        // ─── ROUTER ────────────────────────────────────────────────────────
+        const router = {
+            navigate: (page) => {
+                document.querySelectorAll('section').forEach(s => s.classList.add('hidden'));
+                document.getElementById('mainNav').classList.add('hidden');
+                const targetPage = document.getElementById(page + 'Page');
+                if (targetPage) {
+                    targetPage.classList.remove('hidden');
+                    if (page !== 'login' && page !== 'register') {
+                        document.getElementById('mainNav').classList.remove('hidden');
+                        document.body.classList.remove('items-center', 'justify-center');
+                        document.querySelectorAll('.nav-item').forEach(item => {
+                            item.classList.remove('active');
+                            if (item.dataset.page === page) item.classList.add('active');
+                        });
+                        if (state.isAdmin) {
+                            document.getElementById('adminNavBtn').classList.remove('hidden');
+                        }
+                    } else {
+                        document.body.classList.add('items-center', 'justify-center');
+                    }
+                }
+                if (page === 'dashboard') dashboard.init();
+                if (page === 'history') historyPage.init();
+                if (page === 'admin') admin.init();
+                if (page === 'storage') storagePage.init();
+                if (page === 'converter') converter.init();
+            },
+            logout: () => {
+                state.currentUser = null;
+                state.isAdmin = false;
+                localStorage.removeItem('token');
+                localStorage.removeItem('user');
+                router.navigate('login');
+                ui.toast('Logged out successfully', 'info');
+            }
+        };
+ 
+        // ─── AUTH MODULE ───────────────────────────────────────────────────
+        const auth = {
+            login: async (e) => {
+                e.preventDefault();
+                const email = e.target.querySelector('input[type="email"]').value;
+                const password = e.target.querySelector('input[type="password"]').value;
+                try {
+                    const data = await apiCall('/auth/login', 'POST', { email, password });
+                    if (data.error) { ui.toast(data.error, 'error'); return; }
+                    localStorage.setItem('token', data.token);
+                    localStorage.setItem('user', JSON.stringify(data.user));
+                    state.currentUser = data.user;
+                    state.isAdmin = data.user.role === 'Admin';
+                    if (document.getElementById('userNameDisplay')) {
+                        document.getElementById('userNameDisplay').textContent = data.user.name;
+                    }
+                    ui.toast(`Welcome back, ${data.user.name}!`, 'success');
+                    setTimeout(() => {
+                        if (data.user.role === 'Admin') router.navigate('admin');
+                        else router.navigate('dashboard');
+                    }, 500);
+                } catch (err) {
+                    ui.toast('Login failed. Is the server running?', 'error');
+                }
+            },
+            register: async (e) => {
+                e.preventDefault();
+                const inputs = e.target.querySelectorAll('input[type="text"]');
+                const firstName = inputs[0]?.value || '';
+                const lastName = inputs[1]?.value || '';
+                const name = (firstName + ' ' + lastName).trim();
+                const email = e.target.querySelector('input[type="email"]').value;
+                const password = e.target.querySelector('input[type="password"]').value;
+                const role = e.target.querySelector('select')?.value || 'User';
+                try {
+                    const data = await apiCall('/auth/register', 'POST', { name, email, password, role });
+                    if (data.error) { ui.toast(data.error, 'error'); return; }
+                    localStorage.setItem('token', data.token);
+                    localStorage.setItem('user', JSON.stringify(data.user));
+                    state.currentUser = data.user;
+                    state.isAdmin = data.user.role === 'Admin';
+                    ui.toast('Account created successfully!', 'success');
+                    setTimeout(() => router.navigate('dashboard'), 1000);
+                } catch (err) {
+                    ui.toast('Registration failed. Is the server running?', 'error');
+                }
+            },
+            fillDemo: (type) => {
+                const form = document.querySelector('#loginPage form');
+                form.querySelector('input[type="email"]').value = type === 'admin' ? 'admin@example.com' : 'student@test.com';
+                form.querySelector('input[type="password"]').value = 'admin123';
+            }
+        };
+ 
+        // ─── CONVERTER MODULE ──────────────────────────────────────────────
+        const converter = {
+            init: () => {
+                converter.renderLanguages();
+                converter.generateAudioWave();
+            },
+            renderLanguages: () => {
+                const grid = document.getElementById('languageGrid');
+                grid.innerHTML = languages.map(lang => `
+                    <button onclick="converter.selectLanguage('${lang.code}')" class="lang-btn p-3 border-2 border-gray-200 rounded-lg hover:border-primary-500 hover:bg-blue-50 transition-all text-center group" data-lang="${lang.code}" data-name="${lang.name.toLowerCase()}">
+                        <span class="text-2xl mb-1 block">${lang.flag}</span>
+                        <span class="font-medium text-gray-700 group-hover:text-primary-700 text-sm truncate">${lang.name}</span>
+                    </button>
+                `).join('');
+            },
+            filterLanguages: () => {
+                const searchTerm = document.getElementById('languageSearch').value.toLowerCase();
+                document.querySelectorAll('.lang-btn').forEach(btn => {
+                    btn.style.display = btn.dataset.name.includes(searchTerm) ? 'block' : 'none';
+                });
+            },
+            showAllLanguages: () => {
+                document.getElementById('languageGrid').classList.toggle('max-h-64');
+                const btn = event.target;
+                btn.textContent = btn.textContent === 'Show All Languages' ? 'Show Less' : 'Show All Languages';
+            },
+            handleDrop: (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                document.getElementById('dropZone').classList.remove('dragover');
+                const files = e.dataTransfer.files;
+                if (files.length) converter.processFile(files[0]);
+            },
+            handleDragOver: (e) => {
+                e.preventDefault();
+                document.getElementById('dropZone').classList.add('dragover');
+            },
+            handleDragLeave: (e) => {
+                e.preventDefault();
+                document.getElementById('dropZone').classList.remove('dragover');
+            },
+            handleFileSelect: (e) => {
+                const file = e.target.files[0];
+                if (file) converter.processFile(file);
+            },
+            processFile: (file) => {
+                if (!file.name.endsWith('.pdf')) {
+                    ui.toast('Only PDF files are allowed', 'error');
+                    return;
+                }
+                state.currentFile = file;
+                document.getElementById('uploadPrompt').classList.add('hidden');
+                document.getElementById('fileSelected').classList.remove('hidden');
+                document.getElementById('selectedFileName').textContent = file.name;
+                document.getElementById('selectedFileSize').textContent = (file.size / 1024 / 1024).toFixed(2) + ' MB';
+                document.getElementById('languageStep').classList.remove('opacity-50', 'pointer-events-none');
+            },
+            removeFile: () => {
+                state.currentFile = null;
+                document.getElementById('fileInput').value = '';
+                document.getElementById('uploadPrompt').classList.remove('hidden');
+                document.getElementById('fileSelected').classList.add('hidden');
+                document.getElementById('languageStep').classList.add('opacity-50', 'pointer-events-none');
+                document.getElementById('voiceStep').classList.add('opacity-50', 'pointer-events-none');
+                document.getElementById('convertBtn').disabled = true;
+                document.getElementById('convertBtn').classList.add('bg-gray-300', 'text-gray-500', 'cursor-not-allowed');
+                document.getElementById('convertBtn').classList.remove('bg-gradient-to-r', 'from-primary-600', 'to-secondary-600', 'text-white', 'hover:shadow-xl');
+                document.getElementById('resultSection').classList.add('hidden');
+                document.getElementById('audioPlayerSection').classList.add('hidden');
+                document.querySelectorAll('.lang-btn').forEach(btn => btn.classList.remove('border-primary-500', 'bg-blue-50', 'ring-2', 'ring-primary-500'));
+                state.selectedLanguage = null;
+                document.getElementById('selectedLanguageDisplay').textContent = 'No language selected';
+            },
+            selectLanguage: (langCode) => {
+                const lang = languages.find(l => l.code === langCode);
+                state.selectedLanguage = lang;
+                document.querySelectorAll('.lang-btn').forEach(btn => btn.classList.remove('border-primary-500', 'bg-blue-50', 'ring-2', 'ring-primary-500'));
+                document.querySelector(`[data-lang="${langCode}"]`).classList.add('border-primary-500', 'bg-blue-50', 'ring-2', 'ring-primary-500');
+                document.getElementById('selectedLanguageDisplay').textContent = `Selected: ${lang.flag} ${lang.name}`;
+                document.getElementById('voiceStep').classList.remove('opacity-50', 'pointer-events-none');
+                document.getElementById('convertBtn').disabled = false;
+                document.getElementById('convertBtn').classList.remove('bg-gray-300', 'text-gray-500', 'cursor-not-allowed');
+                document.getElementById('convertBtn').classList.add('bg-gradient-to-r', 'from-primary-600', 'to-secondary-600', 'text-white', 'hover:shadow-xl', 'transform', 'hover:-translate-y-0.5');
+            },
+            startConversion: async () => {
+                if (!state.currentFile || !state.selectedLanguage) {
+                    ui.toast('Please select a file and language', 'error');
+                    return;
+                }
+                document.getElementById('convertBtn').classList.add('hidden');
+                document.getElementById('progressSection').classList.remove('hidden');
+ 
+                // Animate progress bar while waiting for backend
+                let progress = 0;
+                const steps = [
+                    { text: 'Extracting text from PDF...', detail: 'Parsing document structure' },
+                    { text: 'Analyzing content...', detail: 'Identifying text blocks' },
+                    { text: 'Translating content...', detail: `Converting to ${state.selectedLanguage.name}` },
+                    { text: 'Generating audio...', detail: 'Processing text-to-speech' },
+                    { text: 'Optimizing audio quality...', detail: 'Encoding MP3 format' },
+                ];
+                let stepIndex = 0;
+                const interval = setInterval(() => {
+                    if (progress < 85) {
+                        progress += Math.random() * 5 + 1;
+                        stepIndex = Math.min(Math.floor((progress / 85) * steps.length), steps.length - 1);
+                        document.getElementById('progressText').textContent = steps[stepIndex].text;
+                        document.getElementById('progressDetail').textContent = steps[stepIndex].detail;
+                        document.getElementById('progressBar').style.width = progress + '%';
+                        document.getElementById('progressPercent').textContent = Math.floor(progress) + '%';
+                    }
+                }, 400);
+ 
+                try {
+                    const formData = new FormData();
+                    formData.append('file', state.currentFile);
+                    formData.append('target_language', state.selectedLanguage.code);
+ 
+                    const token = localStorage.getItem('token');
+                    const res = await fetch(`${API_BASE}/converter/upload`, {
+                        method: 'POST',
+                        headers: token ? { 'Authorization': `Bearer ${token}` } : {},
+                        body: formData
+                    });
+                    const data = await res.json();
+                    clearInterval(interval);
+ 
+                    if (data.error) {
+                        document.getElementById('progressSection').classList.add('hidden');
+                        document.getElementById('convertBtn').classList.remove('hidden');
+                        ui.toast(data.error, 'error');
+                        return;
+                    }
+ 
+                    // Complete progress bar
+                    document.getElementById('progressBar').style.width = '100%';
+                    document.getElementById('progressPercent').textContent = '100%';
+                    document.getElementById('progressText').textContent = 'Conversion complete!';
+ 
+                    state.currentConversionId = data.conversion.id;
+                    state.currentAudioUrl = `${API_BASE}/converter/audio/${data.conversion.id}`;
+ 
+                    setTimeout(() => converter.completeConversion(data.conversion), 500);
+                } catch (err) {
+                    clearInterval(interval);
+                    document.getElementById('progressSection').classList.add('hidden');
+                    document.getElementById('convertBtn').classList.remove('hidden');
+                    ui.toast('Conversion failed. Is the server running?', 'error');
+                }
+            },
+            completeConversion: (conv) => {
+                document.getElementById('progressSection').classList.add('hidden');
+                document.getElementById('resultSection').classList.remove('hidden');
+                const duration = conv.audio_duration
+                    ? Math.floor(conv.audio_duration / 60) + ':' + String(Math.floor(conv.audio_duration % 60)).padStart(2, '0')
+                    : '--:--';
+                document.getElementById('resultDuration').textContent = duration;
+                document.getElementById('resultQuality').textContent = 'MP3';
+                ui.toast('Conversion completed successfully!', 'success');
+            },
+            generateAudioWave: () => {
+                const wave = document.getElementById('audioWave');
+                wave.innerHTML = '';
+                for (let i = 0; i < 20; i++) {
+                    const bar = document.createElement('div');
+                    bar.className = 'audio-wave-bar';
+                    bar.style.animationDelay = `${i * 0.1}s`;
+                    bar.style.height = `${Math.random() * 60 + 20}%`;
+                    wave.appendChild(bar);
+                }
+            },
+            playAudio: () => {
+                if (!state.currentAudioUrl) { ui.toast('No audio available', 'error'); return; }
+                const player = document.getElementById('audioPlayerSection');
+                player.classList.remove('hidden');
+                if (state.audioElement) { state.audioElement.pause(); }
+                state.audioElement = new Audio(state.currentAudioUrl);
+                state.audioElement.play();
+                state.isPlaying = true;
+                document.getElementById('playPauseBtn').innerHTML = '<i class="fas fa-pause"></i>';
+                state.audioElement.ontimeupdate = () => {
+                    const pct = (state.audioElement.currentTime / state.audioElement.duration) * 100;
+                    document.getElementById('audioProgress').value = pct || 0;
+                    const cur = Math.floor(state.audioElement.currentTime);
+                    const tot = Math.floor(state.audioElement.duration || 0);
+                    document.getElementById('audioTime').textContent =
+                        `${Math.floor(cur/60)}:${String(cur%60).padStart(2,'0')} / ${Math.floor(tot/60)}:${String(tot%60).padStart(2,'0')}`;
+                };
+                state.audioElement.onended = () => {
+                    state.isPlaying = false;
+                    document.getElementById('playPauseBtn').innerHTML = '<i class="fas fa-play"></i>';
+                };
+            },
+            togglePlay: () => {
+                if (!state.audioElement) { converter.playAudio(); return; }
+                if (state.isPlaying) {
+                    state.audioElement.pause();
+                    state.isPlaying = false;
+                    document.getElementById('playPauseBtn').innerHTML = '<i class="fas fa-play"></i>';
+                } else {
+                    state.audioElement.play();
+                    state.isPlaying = true;
+                    document.getElementById('playPauseBtn').innerHTML = '<i class="fas fa-pause"></i>';
+                }
+            },
+            skipBackward: () => {
+                if (state.audioElement) state.audioElement.currentTime = Math.max(0, state.audioElement.currentTime - 10);
+            },
+            skipForward: () => {
+                if (state.audioElement) state.audioElement.currentTime = Math.min(state.audioElement.duration, state.audioElement.currentTime + 10);
+            },
+            seekAudio: (value) => {
+                if (state.audioElement) state.audioElement.currentTime = (value / 100) * state.audioElement.duration;
+            },
+            downloadAudio: () => {
+                if (!state.currentAudioUrl) { ui.toast('No audio to download', 'error'); return; }
+                const a = document.createElement('a');
+                a.href = state.currentAudioUrl;
+                a.download = 'audio.mp3';
+                a.click();
+                ui.toast('Download started!', 'success');
+            }
+        };
+ 
+        // ─── DASHBOARD MODULE ──────────────────────────────────────────────
+        const dashboard = {
+            init: async () => {
+                try {
+                    const data = await apiCall('/history/?per_page=3');
+                    const container = document.getElementById('recentConversionsList');
+                    if (data.conversions && data.conversions.length > 0) {
+                        container.innerHTML = data.conversions.map(conv => `
+                            <div class="flex items-center justify-between p-4 bg-gray-50 rounded-lg hover:bg-gray-100 transition-colors cursor-pointer">
+                                <div class="flex items-center space-x-4">
+                                    <div class="w-10 h-10 bg-gradient-to-br from-primary-500 to-secondary-600 rounded-lg flex items-center justify-center text-white">
+                                        <i class="fas fa-music"></i>
+                                    </div>
+                                    <div>
+                                        <h4 class="font-semibold text-gray-800 text-sm">${conv.original_filename}</h4>
+                                        <p class="text-xs text-gray-500">${conv.created_at.split('T')[0]} • ${conv.target_language} • ${conv.status}</p>
+                                    </div>
+                                </div>
+                            </div>
+                        `).join('');
+                    } else {
+                        container.innerHTML = '<p class="text-gray-500 text-sm text-center py-4">No conversions yet. Start by converting a PDF!</p>';
+                    }
+                    const stats = await apiCall('/history/stats');
+                    if (document.getElementById('totalConversions'))
+                        document.getElementById('totalConversions').textContent = stats.total_conversions || 0;
+                } catch (err) {
+                    console.error('Dashboard load error:', err);
+                }
+            }
+        };
+ 
+        // ─── HISTORY MODULE ────────────────────────────────────────────────
+        const historyPage = {
+            init: async () => {
+                try {
+                    const data = await apiCall(`/history/?page=${state.currentPage}&per_page=${state.itemsPerPage}`);
+                    state.conversions = data.conversions || [];
+                    historyPage.renderTable(data);
+                } catch (err) {
+                    console.error('History load error:', err);
+                }
+            },
+            renderTable: (data) => {
+                const tbody = document.getElementById('historyTableBody');
+                if (!state.conversions.length) {
+                    tbody.innerHTML = '<tr><td colspan="7" class="px-6 py-8 text-center text-gray-500">No conversions found.</td></tr>';
+                    return;
+                }
+                tbody.innerHTML = state.conversions.map(conv => `
+                    <tr class="hover:bg-gray-50 transition-colors">
+                        <td class="px-6 py-4 whitespace-nowrap">
+                            <div class="flex items-center">
+                                <i class="fas fa-music text-primary-500 mr-3"></i>
+                                <span class="font-medium text-gray-900">${conv.original_filename}</span>
+                            </div>
+                        </td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-600">${conv.created_at.split('T')[0]}</td>
+                        <td class="px-6 py-4 whitespace-nowrap">
+                            <span class="px-2 py-1 bg-blue-100 text-blue-800 rounded-full text-xs font-medium">${conv.target_language}</span>
+                        </td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-600">
+                            ${conv.audio_duration ? Math.floor(conv.audio_duration/60)+':'+String(Math.floor(conv.audio_duration%60)).padStart(2,'0') : '--'}
+                        </td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-600">
+                            ${conv.audio_size ? (conv.audio_size/1024/1024).toFixed(1)+' MB' : '--'}
+                        </td>
+                        <td class="px-6 py-4 whitespace-nowrap">
+                            <span class="px-2 py-1 ${conv.status === 'completed' ? 'bg-green-100 text-green-800' : conv.status === 'failed' ? 'bg-red-100 text-red-800' : 'bg-yellow-100 text-yellow-800'} rounded-full text-xs font-medium capitalize">
+                                ${conv.status}
+                            </span>
+                        </td>
+                        <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
+                            ${conv.status === 'completed' ? `
+                            <button onclick="historyPage.playItem(${conv.id})" class="text-primary-600 hover:text-primary-900 mr-3" title="Play">
+                                <i class="fas fa-play"></i>
+                            </button>
+                            <button onclick="historyPage.downloadItem(${conv.id})" class="text-primary-600 hover:text-primary-900 mr-3" title="Download">
+                                <i class="fas fa-download"></i>
+                            </button>` : ''}
+                            <button class="text-red-600 hover:text-red-900" title="Delete" onclick="historyPage.deleteItem(${conv.id})">
+                                <i class="fas fa-trash"></i>
+                            </button>
+                        </td>
+                    </tr>
+                `).join('');
+                if (data) {
+                    document.getElementById('historyPagination').textContent =
+                        `Showing page ${data.current_page} of ${data.pages} (${data.total} total)`;
+                    document.getElementById('prevPageBtn').disabled = state.currentPage === 1;
+                    document.getElementById('nextPageBtn').disabled = state.currentPage >= (data.pages || 1);
+                }
+            },
+            playItem: (id) => {
+                state.currentAudioUrl = `${API_BASE}/converter/audio/${id}`;
+                state.currentConversionId = id;
+                router.navigate('converter');
+                setTimeout(() => converter.playAudio(), 300);
+            },
+            downloadItem: (id) => {
+                const a = document.createElement('a');
+                a.href = `${API_BASE}/converter/audio/${id}`;
+                a.download = 'audio.mp3';
+                a.click();
+            },
+            prevPage: () => {
+                if (state.currentPage > 1) { state.currentPage--; historyPage.init(); }
+            },
+            nextPage: () => {
+                state.currentPage++;
+                historyPage.init();
+            },
+            filterHistory: () => {
+                ui.toast('Filter applied', 'info');
+            },
+            exportHistory: () => {
+                ui.toast('Exporting history...', 'info');
+            },
+            deleteItem: async (id) => {
+                if (!confirm('Delete this conversion?')) return;
+                try {
+                    await apiCall(`/history/${id}`, 'DELETE');
+                    ui.toast('Deleted successfully', 'success');
+                    historyPage.init();
+                } catch (err) {
+                    ui.toast('Delete failed', 'error');
+                }
+            }
+        };
+ 
+        // ─── STORAGE MODULE ────────────────────────────────────────────────
+        const storagePage = {
+            init: async () => {
+                try {
+                    const data = await apiCall('/storage/');
+                    const fileList = document.getElementById('storageFileList');
+                    if (data.files && data.files.length > 0) {
+                        fileList.innerHTML = data.files.map(f => `
+                            <div class="flex items-center justify-between p-3 bg-gray-50 rounded-lg hover:bg-gray-100 transition-colors">
+                                <div class="flex items-center space-x-3">
+                                    <input type="checkbox" class="rounded text-primary-600" onchange="storagePage.toggleSelection(${f.id})">
+                                    <i class="fas fa-music text-primary-600"></i>
+                                    <div>
+                                        <p class="font-medium text-sm text-gray-800">${f.filename}</p>
+                                        <p class="text-xs text-gray-500">${f.audio_size ? (f.audio_size/1024/1024).toFixed(1)+' MB' : '--'} • ${f.created_at.split('T')[0]}</p>
+                                    </div>
+                                </div>
+                                <div class="flex space-x-2">
+                                    <button onclick="historyPage.playItem(${f.id})" class="p-2 text-primary-600 hover:bg-primary-50 rounded">
+                                        <i class="fas fa-play"></i>
+                                    </button>
+                                    <button onclick="historyPage.downloadItem(${f.id})" class="p-2 text-primary-600 hover:bg-primary-50 rounded">
+                                        <i class="fas fa-download"></i>
+                                    </button>
+                                    <button onclick="historyPage.deleteItem(${f.id})" class="p-2 text-red-600 hover:bg-red-50 rounded">
+                                        <i class="fas fa-trash"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        `).join('');
+                    } else {
+                        fileList.innerHTML = '<p class="text-gray-500 text-sm text-center py-4">No files stored yet.</p>';
+                    }
+                    if (data.stats) {
+                        document.getElementById('audioFilesCount').textContent = data.stats.audio_files || 0;
+                        document.getElementById('pdfFilesCount').textContent = data.stats.audio_files || 0;
+                        document.getElementById('totalConversionsStorage').textContent = data.stats.audio_files || 0;
+                    }
+                } catch (err) {
+                    console.error('Storage load error:', err);
+                }
+            },
+            toggleSelection: (id) => {
+                if (state.selectedFiles.has(id)) state.selectedFiles.delete(id);
+                else state.selectedFiles.add(id);
+            },
+            selectAll: () => {
+                const checkboxes = document.querySelectorAll('#storageFileList input[type="checkbox"]');
+                const allSelected = state.selectedFiles.size > 0;
+                checkboxes.forEach((cb, i) => {
+                    cb.checked = !allSelected;
+                });
+                state.selectedFiles.clear();
+            },
+            deleteSelected: async () => {
+                if (state.selectedFiles.size === 0) { ui.toast('No files selected', 'error'); return; }
+                if (!confirm(`Delete ${state.selectedFiles.size} selected files?`)) return;
+                try {
+                    await apiCall('/storage/delete-bulk', 'DELETE', { ids: [...state.selectedFiles] });
+                    state.selectedFiles.clear();
+                    storagePage.init();
+                    ui.toast('Files deleted successfully', 'success');
+                } catch (err) {
+                    ui.toast('Delete failed', 'error');
+                }
+            }
+        };
+ 
+        // ─── ADMIN MODULE ──────────────────────────────────────────────────
+        const admin = {
+            init: () => {
+                adminAPI.loadDashboard();
+                adminAPI.loadUsers();
+            },
+            renderUsers: () => { adminAPI.loadUsers(); },
+            searchUsers: (query) => { adminAPI.loadUsers(query); },
+            renderLogs: () => { adminAPI.loadLogs(); }
+        };
+ 
+        const adminAPI = {
+            loadDashboard: async () => {
+                try {
+                    const data = await apiCall("/admin/dashboard");
+                    if (document.getElementById("totalUsers"))
+                        document.getElementById("totalUsers").textContent = data.stats.total_users;
+                    if (document.getElementById("totalConversions"))
+                        document.getElementById("totalConversions").textContent = data.stats.total_conversions;
+                    if (document.getElementById("activeUsers"))
+                        document.getElementById("activeUsers").textContent = data.stats.active_users;
+                    const logs = document.getElementById("systemLogs");
+                    if (logs && data.recent_logs && data.recent_logs.length > 0) {
+                        logs.innerHTML = data.recent_logs.map(log => `
+                            <div class="flex items-start space-x-3 text-sm p-3 rounded-lg ${log.log_type === 'warning' ? 'bg-yellow-50' : log.log_type === 'success' ? 'bg-green-50' : log.log_type === 'error' ? 'bg-red-50' : 'bg-gray-50'}">
+                                <span class="text-gray-400 text-xs whitespace-nowrap">${new Date(log.created_at).toLocaleTimeString()}</span>
+                                <span class="${log.log_type === 'warning' ? 'text-yellow-800' : log.log_type === 'success' ? 'text-green-800' : log.log_type === 'error' ? 'text-red-800' : 'text-gray-700'}">${log.details || log.action}</span>
+                            </div>
+                        `).join('');
+                    }
+                } catch (err) { console.error("Dashboard load failed:", err); }
+            },
+            loadUsers: async (search = "") => {
+                try {
+                    const data = await apiCall(`/admin/users?search=${search}`);
+                    const tbody = document.getElementById("adminUserTable");
+                    if (!tbody) return;
+                    tbody.innerHTML = data.users.map(user => `
+                        <tr class="hover:bg-gray-50">
+                            <td class="px-6 py-4 whitespace-nowrap">
+                                <div class="flex items-center">
+                                    <img class="h-8 w-8 rounded-full mr-3" src="https://ui-avatars.com/api/?name=${user.name}&background=random" alt="">
+                                    <div>
+                                        <div class="text-sm font-medium text-gray-900">${user.name}</div>
+                                        <div class="text-sm text-gray-500">${user.email}</div>
+                                    </div>
+                                </div>
+                            </td>
+                            <td class="px-6 py-4 whitespace-nowrap">
+                                <span class="px-2 py-1 ${user.role === 'Admin' ? 'bg-purple-100 text-purple-800' : 'bg-gray-100 text-gray-800'} rounded-full text-xs">${user.role}</span>
+                            </td>
+                            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-600">${user.conversions_count}</td>
+                            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-600">${((user.storage||0)/1024/1024).toFixed(2)} MB</td>
+                            <td class="px-6 py-4 whitespace-nowrap">
+                                <span class="px-2 py-1 ${user.status === 'active' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'} rounded-full text-xs capitalize">${user.status}</span>
+                            </td>
+                            <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
+                                <button onclick="adminAPI.toggleSuspend(${user.id}, '${user.status}')" class="text-primary-600 hover:text-primary-900 mr-3">
+                                    <i class="fas fa-${user.status === 'active' ? 'ban' : 'check'}"></i>
+                                </button>
+                                <button onclick="adminAPI.deleteUser(${user.id})" class="text-red-600 hover:text-red-900">
+                                    <i class="fas fa-trash"></i>
+                                </button>
+                            </td>
+                        </tr>
+                    `).join('');
+                } catch (err) { console.error("Load users failed:", err); }
+            },
+            toggleSuspend: async (userId, currentStatus) => {
+                const action = currentStatus === 'active' ? 'suspend' : 'activate';
+                if (!confirm(`Are you sure you want to ${action} this user?`)) return;
+                try {
+                    await apiCall(`/admin/users/${userId}/suspend`, "PUT");
+                    ui.toast(`User ${action}d successfully`, "success");
+                    adminAPI.loadUsers();
+                } catch (err) { ui.toast("Action failed", "error"); }
+            },
+            deleteUser: async (userId) => {
+                if (!confirm("Permanently delete this user and all their files?")) return;
+                try {
+                    await apiCall(`/admin/users/${userId}`, "DELETE");
+                    ui.toast("User deleted successfully", "success");
+                    adminAPI.loadUsers();
+                } catch (err) { ui.toast("Delete failed", "error"); }
+            },
+            loadLogs: async () => {
+                try {
+                    const data = await apiCall("/admin/logs");
+                    const logs = document.getElementById("systemLogs");
+                    if (!logs) return;
+                    logs.innerHTML = data.logs.map(log => `
+                        <div class="flex items-start space-x-3 text-sm p-3 rounded-lg ${log.log_type === 'warning' ? 'bg-yellow-50' : log.log_type === 'success' ? 'bg-green-50' : log.log_type === 'error' ? 'bg-red-50' : 'bg-gray-50'}">
+                            <span class="text-gray-400 text-xs whitespace-nowrap">${new Date(log.created_at).toLocaleTimeString()}</span>
+                            <span class="${log.log_type === 'warning' ? 'text-yellow-800' : log.log_type === 'success' ? 'text-green-800' : log.log_type === 'error' ? 'text-red-800' : 'text-gray-700'}">${log.user_name}: ${log.details || log.action}</span>
+                        </div>
+                    `).join('');
+                } catch (err) { console.error("Load logs failed:", err); }
+            }
+        };
+ 
+        // ─── UI UTILITIES ──────────────────────────────────────────────────
+        const ui = {
+            toast: (message, type = 'success') => {
+                const toast = document.getElementById('toast');
+                const icon = document.getElementById('toastIcon');
+                const msg = document.getElementById('toastMessage');
+                msg.textContent = message;
+                icon.className = type === 'success' ? 'fas fa-check-circle text-green-400' :
+                                 type === 'error'   ? 'fas fa-exclamation-circle text-red-400' :
+                                                      'fas fa-info-circle text-blue-400';
+                toast.classList.remove('translate-y-20', 'opacity-0');
+                setTimeout(() => toast.classList.add('translate-y-20', 'opacity-0'), 3000);
+            }
+        };
+ 
+        // ─── INIT ──────────────────────────────────────────────────────────
+        document.addEventListener('DOMContentLoaded', () => {
+            // Restore session if token exists
+            const savedUser = localStorage.getItem('user');
+            if (savedUser) {
+                try {
+                    state.currentUser = JSON.parse(savedUser);
+                    state.isAdmin = state.currentUser.role === 'Admin';
+                    if (document.getElementById('userNameDisplay'))
+                        document.getElementById('userNameDisplay').textContent = state.currentUser.name;
+                    if (state.isAdmin) router.navigate('admin');
+                    else router.navigate('dashboard');
+                } catch (e) {
+                    router.navigate('login');
+                }
+            } else {
+                router.navigate('login');
+            }
+        });
+    </script>
+</body>
+</html>
